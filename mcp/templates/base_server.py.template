@@ -1,0 +1,50 @@
+"""Base MCP Server Template using FastMCP."""
+
+import sys
+import logging
+from mcp.server.fastmcp import FastMCP
+
+# Configure logging to stderr (stdout is used for MCP communication)
+logging.basicConfig(
+    level=logging.INFO,
+    stream=sys.stderr,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Initialize FastMCP server
+mcp = FastMCP("{server_name}")
+
+
+@mcp.tool()
+async def example_tool(param: str) -> str:
+    """Example tool description.
+    
+    Args:
+        param: Parameter description
+    
+    Returns:
+        Result description
+    """
+    try:
+        # Implementation goes here
+        result = f"Processed: {{param}}"
+        return result
+    except Exception as e:
+        logger.error(f"Error in example_tool: {{e}}")
+        return f"Error: {{str(e)}}"
+
+
+def main():
+    """Run the MCP server."""
+    try:
+        logger.info("Starting {server_name} MCP server")
+        mcp.run(transport='stdio')
+    except Exception as e:
+        logger.error(f"Error starting MCP server: {{e}}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+

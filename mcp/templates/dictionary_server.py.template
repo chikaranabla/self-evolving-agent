@@ -1,0 +1,106 @@
+"""Dictionary Lookup MCP Server using FastMCP."""
+
+import sys
+import logging
+import httpx
+from typing import Optional
+from mcp.server.fastmcp import FastMCP
+
+# Configure logging to stderr (stdout is used for MCP communication)
+logging.basicConfig(
+    level=logging.INFO,
+    stream=sys.stderr,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Initialize FastMCP server
+mcp = FastMCP("dictionary_lookup")
+
+
+@mcp.tool()
+async def lookup_word(word: str) -> str:
+    """Look up the definition of an English word.
+    
+    Args:
+        word: The English word to look up
+    
+    Returns:
+        The definition of the word or an error message
+    """
+    try:
+        logger.info(f"Looking up word: {word}")
+        
+        # Use Free Dictionary API
+        url = f"https://api.dictionaryapi.dev/api/v2/entries/en/{word}"
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=10.0)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data and len(data) > 0:
+                    entry = data[0]
+                    meanings = entry.get('meanings', [])
+                    
+                    if meanings:
+                        definition = meanings[0]['definitions'][0]['definition']
+                        return f"Definition of '{word}': {definition}"
+                
+                return f"No definition found for '{word}'"
+            elif response.status_code == 404:
+                return f"Word '{word}' not found in dictionary"
+            else:
+                return f"Error looking up word: HTTP {response.status_code}"
+                
+    except Exception as e:
+        logger.error(f"Error in lookup_word: {e}")
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def get_synonyms(word: str) -> str:
+    """Get synonyms for an English word.
+    
+    Args:
+        word: The English word to find synonyms for
+    
+    Returns:
+        A list of synonyms or an error message
+    """
+    try:
+        logger.info(f"Getting synonyms for: {word}")
+        
+        # Use datamuse API for synonyms
+        url = f"https://api.datamuse.com/words?ml={word}&max=5"
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, timeout=10.0)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if data:
+                    synonyms = [item['word'] for item in data[:5]]
+                    return f"Synonyms for '{word}': {', '.join(synonyms)}"
+                else:
+                    return f"No synonyms found for '{word}'"
+            else:
+                return f"Error fetching synonyms: HTTP {response.status_code}"
+                
+    except Exception as e:
+        logger.error(f"Error in get_synonyms: {e}")
+        return f"Error: {str(e)}"
+
+
+def main():
+    """Run the MCP server."""
+    try:
+        logger.info("Starting dictionary_lookup MCP server")
+        mcp.run(transport='stdio')
+    except Exception as e:
+        logger.error(f"Error starting MCP server: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
